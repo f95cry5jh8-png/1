@@ -225,11 +225,23 @@
       }
 
       .power-list span {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
         border: 1px solid rgba(248, 246, 222, 0.26);
         padding: 5px 8px;
         color: rgba(248, 246, 222, 0.78);
         background: rgba(255, 255, 255, 0.04);
         font-size: 12px;
+      }
+
+      .power-list span::before {
+        content: "";
+        width: 10px;
+        height: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.55);
+        background: var(--swatch, currentColor);
+        box-shadow: 0 0 10px color-mix(in srgb, var(--swatch, currentColor) 60%, transparent);
       }
 
       #pauseOverlay {
@@ -339,11 +351,11 @@
         </p>
         <button id="start" type="button">投币开始</button>
         <div class="power-list" aria-label="特殊砖块说明">
-          <span>多球砖</span>
-          <span>穿透砖</span>
-          <span>加宽砖</span>
-          <span>磁力砖</span>
-          <span>硬砖</span>
+          <span style="--swatch: #ff3d4e">多球砖</span>
+          <span style="--swatch: #50ff8d">穿透砖</span>
+          <span style="--swatch: #ffffff">加宽砖</span>
+          <span style="--swatch: #9b5cff">磁力砖</span>
+          <span style="--swatch: #32f7ff">硬砖</span>
         </div>
       </div>
 
@@ -669,6 +681,9 @@
         target.velocity.set(0, 0, launched ? -6.8 : 0);
         target.stuck = !launched;
         target.trail = [];
+        target.pierce = false;
+        target.mesh.material.emissive.setHex(0x342100);
+        target.mesh.material.emissiveIntensity = 0.35;
         if (!balls.includes(target)) balls.push(target);
         return target;
       }
@@ -708,13 +723,21 @@
           for (let c = 0; c < cols; c += 1) {
             const cell = template.build(r, c, rows, cols);
             if (!cell.present) continue;
-            const seed = (r * 11 + c * 7 + level * 5) % 23;
+            const roll = (r * 29 + c * 37 + level * 11 + (cell.specialBias || 0) * 17) % 100;
             let def = brickTypes[0];
-            if (seed === 0 || seed === 9 || seed === 18) def = brickTypes[1];
-            if (seed === 3) def = brickTypes[2];
-            if (seed === 5) def = brickTypes[3];
-            if (seed === 8) def = brickTypes[4];
-            if (seed === 13) def = brickTypes[5];
+            if (roll < 16) {
+              def = brickTypes[0];
+            } else if (roll < 43) {
+              def = brickTypes[2];
+            } else if (roll < 70) {
+              def = brickTypes[3];
+            } else if (roll < 84) {
+              def = brickTypes[1];
+            } else if (roll < 92) {
+              def = brickTypes[4];
+            } else {
+              def = brickTypes[5];
+            }
             if (r < 2 && def.type === "normal") def = { ...brickTypes[0], score: 20, color: 0xff6f00 };
             if (cell.specialBias === 2 && def.type === "normal") def = brickTypes[1];
             if (cell.specialBias === 3 && def.type === "normal") def = brickTypes[2];
@@ -982,6 +1005,9 @@
           game.score += 500;
           pickups.splice(0).forEach((pickup) => scene.remove(pickup.mesh));
           balls.splice(0).forEach((ball) => scene.remove(ball.mesh));
+          game.magnetUntil = 0;
+          game.wideUntil = 0;
+          game.pierceUntil = 0;
           layoutBricks();
           resetBall();
           pauseOverlay.classList.remove("show");
